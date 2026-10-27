@@ -13,7 +13,7 @@ coroutines = "1.11.0"
 serializationJson = "1.11.0"
 codeScanner = "16.1.0"
 camerax = "1.5.1"
-zxing = "3.5.3"
+mlkitBarcode = "17.3.0"
 junit = "4.13.2"
 
 [libraries]
@@ -37,7 +37,7 @@ play-services-code-scanner = { module = "com.google.android.gms:play-services-co
 androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
-zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+mlkit-barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

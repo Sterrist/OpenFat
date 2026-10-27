@@ -3,9 +3,11 @@ package dev.sterrist.openfat.ui.addfood
 import android.Manifest
 import android.content.pm.PackageManager
 import android.util.Size
+import android.view.MotionEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -46,8 +48,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
 import dev.sterrist.openfat.R
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -117,7 +124,11 @@ private fun CameraPreview(onBarcode: (String) -> Unit, onError: () -> Unit) {
 
     DisposableEffect(lifecycleOwner) {
         val executor = Executors.newSingleThreadExecutor()
-        val decoder = LumaBarcodeDecoder()
+        val scanner = BarcodeScanning.getClient(
+            BarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E)
+                .build(),
+        )
         val found = AtomicBoolean(false)
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
@@ -129,32 +140,46 @@ private fun CameraPreview(onBarcode: (String) -> Unit, onError: () -> Unit) {
                     .setResolutionSelector(
                         ResolutionSelector.Builder()
                             .setResolutionStrategy(
-                                ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                                ResolutionStrategy(Size(1920, 1080), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
                             )
                             .build(),
                     )
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                 analysis.setAnalyzer(executor) { image ->
-                    try {
-                        if (!found.get()) {
-                            val plane = image.planes[0]
-                            val luma = ByteArray(plane.buffer.remaining()).also { plane.buffer.get(it) }
-                            val code = decoder.decode(luma, plane.rowStride, image.width, image.height)
-                            if (code != null && found.compareAndSet(false, true)) previewView.post { currentOnBarcode(code) }
-                        }
-                    } finally {
+                    val media = image.image
+                    if (media == null || found.get()) {
                         image.close()
+                        return@setAnalyzer
                     }
+                    scanner.process(InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees))
+                        .addOnSuccessListener { codes ->
+                            val code = codes.firstNotNullOfOrNull { it.rawValue }
+                            if (code != null && found.compareAndSet(false, true)) currentOnBarcode(code)
+                        }
+                        .addOnCompleteListener { image.close() }
                 }
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                val camera = cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                // Нажатие на кадр наводит фокус и экспозицию в эту точку.
+                previewView.setOnTouchListener { view, event ->
+                    if (event.action == MotionEvent.ACTION_UP) {
+                        val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
+                        camera.cameraControl.startFocusAndMetering(
+                            FocusMeteringAction.Builder(point).setAutoCancelDuration(5, TimeUnit.SECONDS).build(),
+                        )
+                        view.performClick()
+                    }
+                    true
+                }
             } catch (e: Exception) {
                 currentOnError()
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
+            previewView.setOnTouchListener(null)
             provider?.unbindAll()
+            scanner.close()
             executor.shutdown()
         }
     }

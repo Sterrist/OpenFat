@@ -109,7 +109,7 @@
     <string name="msg_incomplete">КБЖУ найдено не полностью — проверьте и дополните</string>
     <string name="msg_network_error">Не удалось проверить штрихкод: нет сети или источник недоступен</string>
     <string name="msg_scanner_error">Сканер недоступен. Проверьте сервисы Google Play и попробуйте снова</string>
-    <string name="scanner_hint">Наведите камеру на штрихкод</string>
+    <string name="scanner_hint">Наведите камеру на штрихкод. Нажмите на экран, чтобы навести фокус</string>
     <string name="scanner_permission_denied">Для сканирования нужен доступ к камере</string>
     <string name="scanner_grant">Разрешить</string>
     <string name="scanner_camera_error">Не удалось запустить камеру</string>
