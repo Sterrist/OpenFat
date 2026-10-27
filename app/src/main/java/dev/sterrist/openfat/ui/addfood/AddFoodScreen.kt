@@ -97,6 +97,9 @@ fun AddFoodScreen(
         if (messageText != null) snackbar.showSnackbar(messageText)
     }
 
+    var ownScanner by rememberSaveable { mutableStateOf(false) }
+
+    // Сначала сканер Google; если сервисов Google Play нет или он не запустился, открываем свой.
     fun scan() {
         scope.launch {
             try {
@@ -110,11 +113,21 @@ fun AddFoodScreen(
                 // Пользователь закрыл сканер.
                 throw e
             } catch (e: MlKitException) {
-                if (e.errorCode != MlKitException.CODE_SCANNER_CANCELLED) viewModel.onScannerError()
+                if (e.errorCode != MlKitException.CODE_SCANNER_CANCELLED) ownScanner = true
             } catch (e: Exception) {
-                viewModel.onScannerError()
+                ownScanner = true
             }
         }
+    }
+
+    if (ownScanner) {
+        BarcodeScannerDialog(
+            onBarcode = {
+                ownScanner = false
+                viewModel.onBarcode(it)
+            },
+            onDismiss = { ownScanner = false },
+        )
     }
 
     Scaffold(
