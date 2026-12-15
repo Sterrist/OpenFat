@@ -11,6 +11,7 @@
 [![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)](#установка)
 [![Лицензия MIT](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-blue)](LICENSE)
 
+[**Установить из RuStore**](https://www.rustore.ru/catalog/app/dev.sterrist.openfat) ·
 [**Скачать APK**](https://github.com/Sterrist/OpenFat/releases/latest) ·
 [Возможности](#возможности) ·
 [Установка](#установка) ·
@@ -73,6 +74,8 @@
 ## Установка
 
 Нужен телефон с **Android 10** или новее. Сервисы Google Play не обязательны: без них штрихкоды сканирует встроенный сканер.
+
+Приложение доступно в [RuStore](https://www.rustore.ru/catalog/app/dev.sterrist.openfat). APK также можно установить вручную:
 
 1. Откройте на телефоне страницу [последнего релиза](https://github.com/Sterrist/OpenFat/releases/latest).
 2. В разделе **Assets** скачайте файл `OpenFat-<версия>.apk`.
