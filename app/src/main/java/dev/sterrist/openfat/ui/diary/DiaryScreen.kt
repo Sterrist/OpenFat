@@ -101,12 +101,17 @@ sealed interface AddTarget {
 fun DiaryScreen(
     onAddFood: (day: Long, target: AddTarget) -> Unit,
     onOpenHistory: () -> Unit,
+    motivationVisit: Int = 0,
     viewModel: DiaryViewModel = viewModel(factory = DiaryViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lastDeleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
     val editingId by viewModel.editingEntryId.collectAsStateWithLifecycle()
     val streak by viewModel.streak.collectAsStateWithLifecycle()
+    val motivation by viewModel.motivation.collectAsStateWithLifecycle()
+    val motivationPhrase = rememberSaveable(motivationVisit, motivation) {
+        if (motivation.diaryEnabled) motivation.phrases.randomOrNull().orEmpty() else ""
+    }
     var showStreak by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
@@ -156,6 +161,13 @@ fun DiaryScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 24.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            if (motivationPhrase.isNotEmpty()) {
+                item(key = "motivation") {
+                    Card(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        Text(motivationPhrase, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
             item(key = "header") { DayHeader(state.total, state.norm) }
 
             state.meals.forEach { section ->

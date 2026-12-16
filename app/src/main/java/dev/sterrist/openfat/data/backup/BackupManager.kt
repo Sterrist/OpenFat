@@ -110,6 +110,7 @@ class BackupManager(
                 entryIds = db.foodEntryDao().allIds().toHashSet(),
                 weights = db.weightDao().all(),
                 medicationIds = db.medicationDao().all().mapTo(HashSet()) { it.id },
+                settings = db.settingDao().all(),
                 intakeKeys = intakes.mapTo(HashSet()) { ImportPlanner.intakeKey(it) },
                 intakeIds = intakes.mapTo(HashSet()) { it.id },
             )

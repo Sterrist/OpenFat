@@ -13,6 +13,7 @@ import dev.sterrist.openfat.data.repo.DayData
 import dev.sterrist.openfat.data.repo.DiaryRepository
 import dev.sterrist.openfat.data.repo.EntrySlot
 import dev.sterrist.openfat.data.repo.SettingsRepository
+import dev.sterrist.openfat.data.repo.MotivationSettings
 import dev.sterrist.openfat.domain.ManualStreak
 import dev.sterrist.openfat.domain.Streak
 import dev.sterrist.openfat.domain.computeStreak
@@ -56,6 +57,9 @@ class DiaryViewModel(
     private val settings: SettingsRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
+
+    val motivation: StateFlow<MotivationSettings> = settings.motivation
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MotivationSettings())
 
     val day: StateFlow<Long> = saved.getStateFlow(KEY_DAY, today())
 

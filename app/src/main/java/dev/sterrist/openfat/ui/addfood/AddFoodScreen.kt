@@ -92,7 +92,7 @@ fun AddFoodScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val messageText = state.message?.let { messageText(it, state.messageArg) }
+    val messageText = state.message?.let { messageText(it, state.messageArg, state.messageMotivation) }
     LaunchedEffect(state.messageId) {
         if (messageText != null) snackbar.showSnackbar(messageText)
     }
@@ -233,8 +233,9 @@ private fun titleText(title: TitleInfo): String = when (title) {
 }
 
 @Composable
-private fun messageText(message: AddFoodMessage, arg: String): String = when (message) {
-    AddFoodMessage.ADDED -> stringResource(R.string.msg_added, arg)
+private fun messageText(message: AddFoodMessage, arg: String, motivation: String): String = when (message) {
+    AddFoodMessage.ADDED -> if (motivation.isBlank()) stringResource(R.string.msg_added, arg)
+        else stringResource(R.string.msg_added_motivation, arg, motivation)
     AddFoodMessage.NOT_FOUND -> stringResource(R.string.msg_not_found)
     AddFoodMessage.INCOMPLETE -> stringResource(R.string.msg_incomplete)
     AddFoodMessage.NETWORK_ERROR -> stringResource(R.string.msg_network_error)

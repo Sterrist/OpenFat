@@ -14,6 +14,7 @@ import dev.sterrist.openfat.data.db.MealEntity
 import dev.sterrist.openfat.data.db.SnackEntity
 import dev.sterrist.openfat.data.repo.DiaryRepository
 import dev.sterrist.openfat.data.repo.SettingsRepository
+import dev.sterrist.openfat.data.repo.MotivationSettings
 import dev.sterrist.openfat.data.remote.YazioSource
 import dev.sterrist.openfat.domain.Norm
 import dev.sterrist.openfat.domain.PortionUnit
@@ -45,6 +46,7 @@ data class CsvLabels(
 )
 
 data class SettingsUiState(
+    val motivation: MotivationSettings = MotivationSettings(),
     val norm: Norm = Norm.DEFAULT,
     val targetWeight: Double? = null,
     val yazioConfigured: Boolean = false,
@@ -68,9 +70,10 @@ class SettingsViewModel(
         diary.observeNormFor(today()),
         settings.observeTargetWeight(),
         combine(settings.yazioConfigured, settings.yazioMaskedEmail, ::Pair),
+        settings.motivation,
         extra,
-    ) { norm, target, (yazioConfigured, yazioEmail), e ->
-        e.copy(norm = norm, targetWeight = target, yazioConfigured = yazioConfigured, yazioEmail = yazioEmail)
+    ) { norm, target, yazio, motivation, e ->
+        e.copy(norm = norm, targetWeight = target, yazioConfigured = yazio.first, yazioEmail = yazio.second, motivation = motivation)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun saveNorm(norm: Norm) = launch {
@@ -82,6 +85,12 @@ class SettingsViewModel(
         settings.setTargetWeight(kg)
         show(SettingsMessage.TARGET_SAVED)
     }
+
+    fun addMotivationPhrase(text: String) = launch { settings.addMotivationPhrase(text) }
+    fun editMotivationPhrase(old: String, text: String) = launch { settings.editMotivationPhrase(old, text) }
+    fun deleteMotivationPhrase(text: String) = launch { settings.deleteMotivationPhrase(text) }
+    fun setMotivationDiaryEnabled(enabled: Boolean) = launch { settings.setMotivationDiaryEnabled(enabled) }
+    fun setMotivationAddEnabled(enabled: Boolean) = launch { settings.setMotivationAddEnabled(enabled) }
 
     fun loginYazio(email: String, password: String) = io(SettingsMessage.YAZIO_ERROR) {
         yazio.login(email, password)

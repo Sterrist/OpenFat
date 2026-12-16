@@ -4,11 +4,14 @@ import dev.sterrist.openfat.data.db.MealEntity
 import dev.sterrist.openfat.data.db.MedicationEntity
 import dev.sterrist.openfat.data.db.MedicationIntakeEntity
 import dev.sterrist.openfat.data.db.ProductEntity
+import dev.sterrist.openfat.data.db.SettingEntity
 import dev.sterrist.openfat.data.remote.isValidBarcode
 import dev.sterrist.openfat.data.repo.SettingsRepository
 import dev.sterrist.openfat.domain.Norm
 import dev.sterrist.openfat.domain.Repeat
 import java.util.UUID
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * Проверка и слияние файла импорта. Файл — недоверенные данные: всё невалидное
@@ -105,6 +108,16 @@ object ImportPlanner {
      */
     fun planMerge(sanitized: Sanitized, local: LocalSnapshot, newId: () -> String = { UUID.randomUUID().toString() }): ImportPlan {
         val f = sanitized.file
+        val localPhrases = local.settings.firstOrNull { it.key == SettingsRepository.KEY_MOTIVATION_PHRASES }
+            ?.value?.let(SettingsRepository::decodePhrases).orEmpty()
+        val importedPhrases = f.settings.firstOrNull { it.key == SettingsRepository.KEY_MOTIVATION_PHRASES }
+            ?.value?.let(SettingsRepository::decodePhrases)
+        val mergedSettings = f.settings.filterNot {
+            it.key == SettingsRepository.KEY_MOTIVATION_DIARY || it.key == SettingsRepository.KEY_MOTIVATION_ADD ||
+                it.key == SettingsRepository.KEY_MOTIVATION_PHRASES
+        } + listOfNotNull(importedPhrases?.let {
+            SettingEntity(SettingsRepository.KEY_MOTIVATION_PHRASES, Json.encodeToString((localPhrases + it).distinct()))
+        })
 
         // Продукты
         val localProductIds = local.products.mapTo(HashSet()) { it.id }
@@ -177,7 +190,7 @@ object ImportPlanner {
             entries = newEntries,
             weights = weights,
             norms = f.norms,
-            settings = f.settings,
+            settings = mergedSettings,
             medications = newMedications,
             intakes = newIntakes,
             summary = ImportSummary(

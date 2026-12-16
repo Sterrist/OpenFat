@@ -14,8 +14,8 @@ android {
         applicationId = "dev.sterrist.openfat"
         minSdk = 29
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.1.4"
+        versionCode = 6
+        versionName = "0.1.5"
     }
 
     // Ключ подписи берётся из ~/.gradle/gradle.properties или переменных окружения, в репозиторий не попадает.

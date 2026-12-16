@@ -7,6 +7,8 @@ import dev.sterrist.openfat.data.db.ProductEntity
 import dev.sterrist.openfat.data.db.ProductSource
 import dev.sterrist.openfat.data.db.SnackEntity
 import dev.sterrist.openfat.data.db.WeightEntity
+import dev.sterrist.openfat.data.db.SettingEntity
+import dev.sterrist.openfat.data.repo.SettingsRepository
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -105,5 +107,33 @@ class ImportPlannerTest {
         val json = Json { encodeDefaults = true }
         val text = json.encodeToString(BackupFile.serializer(), file)
         assertEquals(file, Json { ignoreUnknownKeys = true }.decodeFromString(BackupFile.serializer(), text))
+    }
+
+    @Test
+    fun motivationSettingsMergePhrasesAndKeepLocalSwitches() {
+        val phrasesKey = SettingsRepository.KEY_MOTIVATION_PHRASES
+        val diaryKey = SettingsRepository.KEY_MOTIVATION_DIARY
+        val file = BackupFile(settings = listOf(
+            SettingEntity(phrasesKey, "[\"Общая\",\"Из файла\"]"),
+            SettingEntity(diaryKey, "false"),
+        ))
+        val local = LocalSnapshot(emptyList(), emptyList(), emptySet(), emptySet(), emptyList(),
+            settings = listOf(SettingEntity(phrasesKey, "[\"Своя\",\"Общая\"]"), SettingEntity(diaryKey, "true")))
+        val sanitized = ImportPlanner.sanitize(file)
+        val merged = ImportPlanner.planMerge(sanitized, local)
+        assertEquals(listOf("Своя", "Общая", "Из файла"),
+            SettingsRepository.decodePhrases(merged.settings.single().value))
+        assertEquals(file.settings, ImportPlanner.planReplace(sanitized).settings)
+    }
+
+    @Test
+    fun motivationImportRejectsInvalidPhraseList() {
+        val file = BackupFile(settings = listOf(
+            SettingEntity(SettingsRepository.KEY_MOTIVATION_PHRASES, "[\"\",\"Привет\"]"),
+            SettingEntity(SettingsRepository.KEY_MOTIVATION_ADD, "maybe"),
+        ))
+        val sanitized = ImportPlanner.sanitize(file)
+        assertEquals(emptyList<SettingEntity>(), sanitized.file.settings)
+        assertEquals(2, sanitized.skipped)
     }
 }

@@ -68,6 +68,7 @@ data class LocalSnapshot(
     val snackIds: Set<String>,
     val entryIds: Set<String>,
     val weights: List<WeightEntity>,
+    val settings: List<SettingEntity> = emptyList(),
     val medicationIds: Set<String> = emptySet(),
     /** Отметки о приёме как "medicationId|date|time" и их ID. */
     val intakeKeys: Set<String> = emptySet(),

@@ -18,6 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -74,6 +78,15 @@ fun OpenFatNavHost(openMedicationsRequest: Int = 0) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val destination = backStack?.destination
+    var lastDestinationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var diaryVisit by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(backStack?.id) {
+        val id = backStack?.id ?: return@LaunchedEffect
+        if (lastDestinationId != null && id != lastDestinationId && destination?.hasRoute(DiaryRoute::class) == true) {
+            diaryVisit++
+        }
+        lastDestinationId = id
+    }
     val showBar = tabs.any { tab -> destination?.hasRoute(tab.routeClass) == true }
 
     LaunchedEffect(openMedicationsRequest) {
@@ -109,6 +122,7 @@ fun OpenFatNavHost(openMedicationsRequest: Int = 0) {
             NavHost(nav, startDestination = DiaryRoute) {
                 composable<DiaryRoute> {
                     DiaryScreen(
+                        motivationVisit = diaryVisit,
                         onAddFood = { day, target ->
                             nav.navigate(
                                 when (target) {

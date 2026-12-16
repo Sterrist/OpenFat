@@ -8,6 +8,15 @@
     <string name="save">Сохранить</string>
     <string name="add">Добавить</string>
     <string name="delete">Удалить</string>
+    <string name="motivation_title">Мотивационные сообщения</string>
+    <string name="motivation_diary">Показывать в дневнике</string>
+    <string name="motivation_add">Показывать при добавлении еды</string>
+    <string name="motivation_new">Новая фраза</string>
+    <string name="motivation_limit">До %1$d символов</string>
+    <string name="motivation_add_phrase">Добавить фразу</string>
+    <string name="motivation_edit">Изменить</string>
+    <string name="motivation_delete_title">Удалить фразу?</string>
+    <string name="msg_added_motivation">Добавлено: %1$s. %2$s</string>
     <string name="rename">Переименовать</string>
     <string name="restore">Восстановить</string>
     <string name="undo">Отменить</string>

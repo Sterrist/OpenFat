@@ -19,6 +19,7 @@ import dev.sterrist.openfat.data.repo.EntrySlot
 import dev.sterrist.openfat.data.repo.FoodItem
 import dev.sterrist.openfat.data.repo.ProductDraft
 import dev.sterrist.openfat.data.repo.ProductRepository
+import dev.sterrist.openfat.data.repo.SettingsRepository
 import dev.sterrist.openfat.domain.Macros
 import dev.sterrist.openfat.domain.PortionUnit
 import dev.sterrist.openfat.domain.defaultAmount
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -90,6 +92,7 @@ data class AddFoodUiState(
     val barcodeSearch: String? = null,
     val message: AddFoodMessage? = null,
     val messageArg: String = "",
+    val messageMotivation: String = "",
     /** Растёт с каждым сообщением, чтобы одинаковые сообщения подряд тоже показывались. */
     val messageId: Long = 0,
 )
@@ -107,6 +110,7 @@ private fun PortionUnit.defaultAmountInput() = formatNumber(defaultAmount())
 class AddFoodViewModel(
     private val diary: DiaryRepository,
     private val products: ProductRepository,
+    private val settings: SettingsRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val route = saved.toRoute<AddFoodRoute>()
@@ -272,14 +276,14 @@ class AddFoodViewModel(
             }
             val entry = diary.addPortion(day, resolveSlot(), item, amount, unit)
             dismissDialog()
-            showMessage(AddFoodMessage.ADDED, entry.name)
+            showAdded(entry.name)
         }
     }
 
     fun addQuick(name: String, macros: Macros) = runBusy {
         val entry = diary.addQuick(day, resolveSlot(), name, macros)
         dismissDialog()
-        showMessage(AddFoodMessage.ADDED, entry.name)
+        showAdded(entry.name)
     }
 
     private fun currentSnackId(): String? = saved.get<String>(KEY_SNACK) ?: route.snackId
@@ -297,6 +301,13 @@ class AddFoodViewModel(
 
     private fun showMessage(message: AddFoodMessage, arg: String = "") =
         extra.update { it.copy(message = message, messageArg = arg, messageId = it.messageId + 1) }
+
+    private suspend fun showAdded(name: String) {
+        val motivation = settings.motivation.first()
+        val phrase = if (motivation.addEnabled) motivation.phrases.randomOrNull().orEmpty() else ""
+        extra.update { it.copy(message = AddFoodMessage.ADDED, messageArg = name,
+            messageMotivation = phrase, messageId = it.messageId + 1) }
+    }
 
     /** Защита от двойного нажатия: пока операция идёт, новые не запускаются. */
     private fun runBusy(block: suspend () -> Unit) {
@@ -320,7 +331,7 @@ class AddFoodViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val c = appContainer()
-                AddFoodViewModel(c.diary, c.products, createSavedStateHandle())
+                AddFoodViewModel(c.diary, c.products, c.settings, createSavedStateHandle())
             }
         }
     }

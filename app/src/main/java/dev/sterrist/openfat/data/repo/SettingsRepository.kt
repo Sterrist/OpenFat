@@ -11,6 +11,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+data class MotivationSettings(
+    val phrases: List<String> = emptyList(),
+    val diaryEnabled: Boolean = true,
+    val addEnabled: Boolean = true,
+)
 
 /**
  * Настройки. Целевой вес лежит в БД и попадает в бэкап.
@@ -20,6 +31,44 @@ class SettingsRepository(
     private val dao: SettingDao,
     private val secrets: SharedPreferences,
 ) {
+    private val motivationMutex = Mutex()
+    val motivation: Flow<MotivationSettings> = combine(
+        dao.observe(KEY_MOTIVATION_PHRASES),
+        dao.observe(KEY_MOTIVATION_DIARY),
+        dao.observe(KEY_MOTIVATION_ADD),
+    ) { phrases, diary, add ->
+        MotivationSettings(decodePhrases(phrases), diary?.toBooleanStrictOrNull() ?: true, add?.toBooleanStrictOrNull() ?: true)
+    }
+
+    suspend fun addMotivationPhrase(text: String) = motivationMutex.withLock {
+        val phrase = text.trim()
+        val current = motivation.first().phrases
+        if (phrase.isNotEmpty() && phrase.length <= MAX_MOTIVATION_LENGTH && phrase !in current) {
+            dao.upsert(SettingEntity(KEY_MOTIVATION_PHRASES, Json.encodeToString(current + phrase)))
+        }
+    }
+
+    suspend fun editMotivationPhrase(old: String, text: String) = motivationMutex.withLock {
+        val phrase = text.trim()
+        val current = motivation.first().phrases
+        val index = current.indexOf(old)
+        if (index >= 0 && phrase.isNotEmpty() && phrase.length <= MAX_MOTIVATION_LENGTH &&
+            (phrase == old || phrase !in current)
+        ) {
+            dao.upsert(SettingEntity(KEY_MOTIVATION_PHRASES, Json.encodeToString(current.toMutableList().apply { set(index, phrase) })))
+        }
+    }
+
+    suspend fun deleteMotivationPhrase(phrase: String) = motivationMutex.withLock {
+        val current = motivation.first().phrases
+        if (phrase in current) dao.upsert(SettingEntity(KEY_MOTIVATION_PHRASES, Json.encodeToString(current - phrase)))
+    }
+
+    suspend fun setMotivationDiaryEnabled(enabled: Boolean) =
+        dao.upsert(SettingEntity(KEY_MOTIVATION_DIARY, enabled.toString()))
+
+    suspend fun setMotivationAddEnabled(enabled: Boolean) =
+        dao.upsert(SettingEntity(KEY_MOTIVATION_ADD, enabled.toString()))
     private val yazioAccessState = MutableStateFlow(secrets.getString(KEY_YAZIO_ACCESS, null))
     private val yazioRefreshState = MutableStateFlow(secrets.getString(KEY_YAZIO_REFRESH, null))
     init {
@@ -92,6 +141,19 @@ class SettingsRepository(
     }
 
     companion object {
+        const val KEY_MOTIVATION_PHRASES = "motivation_phrases"
+        const val KEY_MOTIVATION_DIARY = "motivation_diary_enabled"
+        const val KEY_MOTIVATION_ADD = "motivation_add_enabled"
+        const val MAX_MOTIVATION_LENGTH = 160
+
+        fun decodePhrases(value: String?): List<String> = try {
+            if (value == null) emptyList() else Json.decodeFromString<List<String>>(value)
+                .filter { it.isNotBlank() && it == it.trim() && it.length <= MAX_MOTIVATION_LENGTH }
+                .distinct()
+        } catch (_: IllegalArgumentException) {
+            emptyList()
+        }
+
         const val KEY_TARGET_WEIGHT = "target_weight_kg"
         const val KEY_STREAK_DAYS = "streak_manual_days"
         const val KEY_STREAK_ANCHOR = "streak_manual_anchor_day"
@@ -112,13 +174,19 @@ class SettingsRepository(
         }
 
         /** Ключи настроек, которые можно принимать из файла импорта. */
-        val IMPORTABLE_KEYS = setOf(KEY_TARGET_WEIGHT, KEY_STREAK_DAYS, KEY_STREAK_ANCHOR)
+        val IMPORTABLE_KEYS = setOf(KEY_TARGET_WEIGHT, KEY_STREAK_DAYS, KEY_STREAK_ANCHOR,
+            KEY_MOTIVATION_PHRASES, KEY_MOTIVATION_DIARY, KEY_MOTIVATION_ADD)
 
         /** Проверка значения настройки из файла импорта (файл — недоверенные данные). */
         fun isValidImportedSetting(key: String, value: String): Boolean = when (key) {
             KEY_TARGET_WEIGHT -> value.toDoubleOrNull()?.let { it in 1.0..700.0 } == true
             KEY_STREAK_DAYS -> value.toIntOrNull()?.let { it in 1..MAX_MANUAL_STREAK_DAYS } == true
             KEY_STREAK_ANCHOR -> value.toLongOrNull()?.let { it in 0..200_000 } == true
+            KEY_MOTIVATION_PHRASES -> try {
+                val phrases = Json.decodeFromString<List<String>>(value)
+                phrases.all { it.isNotBlank() && it == it.trim() && it.length <= MAX_MOTIVATION_LENGTH } && phrases.distinct().size == phrases.size
+            } catch (_: IllegalArgumentException) { false }
+            KEY_MOTIVATION_DIARY, KEY_MOTIVATION_ADD -> value == "true" || value == "false"
             else -> false
         }
     }

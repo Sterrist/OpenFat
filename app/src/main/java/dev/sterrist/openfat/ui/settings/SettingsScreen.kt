@@ -3,6 +3,7 @@ package dev.sterrist.openfat.ui.settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -25,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -38,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +58,8 @@ import dev.sterrist.openfat.data.backup.ImportSummary
 import dev.sterrist.openfat.domain.Norm
 import dev.sterrist.openfat.domain.PortionUnit
 import dev.sterrist.openfat.domain.parseDecimal
+import dev.sterrist.openfat.data.repo.MotivationSettings
+import dev.sterrist.openfat.data.repo.SettingsRepository
 import dev.sterrist.openfat.ui.common.ConfirmDialog
 import dev.sterrist.openfat.ui.common.DecimalField
 import dev.sterrist.openfat.ui.common.formatNumber
@@ -118,6 +124,14 @@ fun SettingsScreen(
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             NormCard(state.norm, viewModel::saveNorm)
             TargetWeightCard(state.targetWeight, viewModel::saveTargetWeight)
+            MotivationCard(
+                state.motivation,
+                viewModel::setMotivationDiaryEnabled,
+                viewModel::setMotivationAddEnabled,
+                viewModel::addMotivationPhrase,
+                viewModel::editMotivationPhrase,
+                viewModel::deleteMotivationPhrase,
+            )
 
             Card(Modifier.fillMaxWidth()) {
                 NavRow(stringResource(R.string.meals_management), onOpenMeals)
@@ -193,6 +207,89 @@ fun SettingsScreen(
                 onDismiss = { confirmReplace = false },
             )
         }
+    }
+}
+
+@Composable
+private fun MotivationCard(
+    settings: MotivationSettings,
+    onDiaryEnabled: (Boolean) -> Unit,
+    onAddEnabled: (Boolean) -> Unit,
+    onAdd: (String) -> Unit,
+    onEdit: (String, String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    var draft by rememberSaveable { mutableStateOf("") }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var editDraft by rememberSaveable { mutableStateOf("") }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+
+    SectionCard(stringResource(R.string.motivation_title)) {
+        Row(modifier = Modifier.fillMaxWidth().toggleable(settings.diaryEnabled, role = Role.Switch, onValueChange = onDiaryEnabled),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(stringResource(R.string.motivation_diary), modifier = Modifier.weight(1f))
+            Switch(checked = settings.diaryEnabled, onCheckedChange = null)
+        }
+        Row(modifier = Modifier.fillMaxWidth().toggleable(settings.addEnabled, role = Role.Switch, onValueChange = onAddEnabled),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(stringResource(R.string.motivation_add), modifier = Modifier.weight(1f))
+            Switch(checked = settings.addEnabled, onCheckedChange = null)
+        }
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { if (it.length <= SettingsRepository.MAX_MOTIVATION_LENGTH) draft = it },
+            label = { Text(stringResource(R.string.motivation_new)) },
+            supportingText = { Text(stringResource(R.string.motivation_limit, SettingsRepository.MAX_MOTIVATION_LENGTH)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = { onAdd(draft); draft = "" },
+            enabled = draft.trim().isNotEmpty() && draft.trim() !in settings.phrases,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.motivation_add_phrase)) }
+        settings.phrases.forEach { phrase ->
+            HorizontalDivider()
+            Column {
+                Text(phrase, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium)
+                Row {
+                    TextButton(onClick = { editing = phrase; editDraft = phrase }) {
+                        Text(stringResource(R.string.motivation_edit))
+                    }
+                    TextButton(onClick = { deleting = phrase }) {
+                        Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+    editing?.let { old ->
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(stringResource(R.string.motivation_edit)) },
+            text = {
+                OutlinedTextField(
+                    value = editDraft,
+                    onValueChange = { if (it.length <= SettingsRepository.MAX_MOTIVATION_LENGTH) editDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { onEdit(old, editDraft); editing = null },
+                    enabled = editDraft.trim().isNotEmpty() && (editDraft.trim() == old || editDraft.trim() !in settings.phrases)) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    deleting?.let { phrase ->
+        ConfirmDialog(
+            title = stringResource(R.string.motivation_delete_title),
+            text = phrase,
+            confirmLabel = stringResource(R.string.delete),
+            onConfirm = { onDelete(phrase); deleting = null },
+            onDismiss = { deleting = null },
+        )
     }
 }
 
